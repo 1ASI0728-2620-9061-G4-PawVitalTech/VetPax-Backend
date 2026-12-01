@@ -462,6 +462,12 @@ namespace VetPax.Infrastructure.Persistence.Migrations
                         .HasColumnType("char(36)")
                         .HasColumnName("owner_id");
 
+                    b.Property<TimeOnly?>("PendingPetSlotTime")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("time(6)")
+                        .HasColumnName("pending_pet_slot_time")
+                        .HasComputedColumnSql("CASE WHEN `status` = 'Pending' THEN `start_time` ELSE NULL END", true);
+
                     b.Property<Guid>("PetId")
                         .HasColumnType("char(36)")
                         .HasColumnName("pet_id");
@@ -502,6 +508,10 @@ namespace VetPax.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ClinicId", "AppointmentDate")
                         .HasDatabaseName("ix_appointments_clinic_date");
+
+                    b.HasIndex("PetId", "AppointmentDate", "PendingPetSlotTime")
+                        .IsUnique()
+                        .HasDatabaseName("ux_appointments_pet_pending_slot");
 
                     b.HasIndex("VeterinarianId", "AppointmentDate", "ActiveSlotTime")
                         .IsUnique()
