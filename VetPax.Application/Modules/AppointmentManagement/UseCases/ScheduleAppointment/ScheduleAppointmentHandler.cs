@@ -129,6 +129,19 @@ public sealed class ScheduleAppointmentHandler
             throw new AppointmentConflictException(
                 "The selected appointment slot is unavailable.");
         }
+        // Validar que la mascota no tenga otra cita pendiente
+// en el mismo horario.
+        var petOccupied = await _appointments.HasPetOverlapAsync(
+            petId,
+            slot,
+            null,
+            cancellationToken);
+
+        if (petOccupied)
+        {
+            throw new AppointmentConflictException(
+                "The pet already has a pending appointment in this time slot.");
+        }
 
         // 6. Crear la cita.
         var appointment = Appointment.Schedule(

@@ -11,7 +11,8 @@ namespace VetPax.Application.Modules.AppointmentManagement.UseCases.GetAvailable
 public sealed record GetAvailableSlotsQuery(
     Guid ClinicId,
     Guid VeterinarianId,
-    DateOnly Date);
+    DateOnly Date,
+    Guid? PetId = null);
 
 public sealed record AvailableSlotData(
     TimeOnly StartTime,
@@ -38,10 +39,12 @@ public sealed class GetAvailableSlotsHandler(
 
         if (query.ClinicId == Guid.Empty ||
             query.VeterinarianId == Guid.Empty ||
-            query.Date == default)
+            query.Date == default ||
+            query.PetId == Guid.Empty)
         {
             throw new ArgumentException(
-                "clinicId, veterinarianId and date are required.");
+                "Valid clinicId, veterinarianId and date are required. " +
+                "PetId must be valid when provided.");
         }
 
         // 1. Permitir propietario o veterinario.
@@ -70,6 +73,34 @@ public sealed class GetAvailableSlotsHandler(
             veterinarianId,
             clinicId,
             cancellationToken);
+        // Consultar los horarios ocupados de la mascota,
+        // únicamente cuando se proporciona petId.
+        AppointmentSlot[] petOccupied = [];
+
+        if (query.PetId is { } id)
+        {
+            var petId = new AppointmentPetId(id);
+
+            var ownerId =
+                await access.RequireLinkedPatientOwnerAsync(
+                    petId,
+                    clinicId,
+                    cancellationToken);
+
+            if (identity.Role == UserRole.Owner &&
+                identity.UserId.Value != ownerId.Value)
+            {
+                throw new UnauthorizedAccessException(
+                    "Pet is not owned by this user.");
+            }
+
+            petOccupied = (
+                await appointments.FindPendingPetSlotsAsync(
+                    petId,
+                    query.Date,
+                    cancellationToken)
+            ).ToArray();
+        }
 
         // 4. Obtener horarios de apertura.
         var intervals = await clinics.GetOpeningIntervalsAsync(
@@ -88,6 +119,7 @@ public sealed class GetAvailableSlotsHandler(
         var occupied = appointmentsForDay
             .Where(a => a.Status != AppointmentStatus.Cancelled)
             .Select(a => a.Slot)
+            .Concat(petOccupied)
             .ToArray();
 
         // Hora local de Perú.

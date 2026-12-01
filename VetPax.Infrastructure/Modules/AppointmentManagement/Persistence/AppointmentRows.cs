@@ -22,6 +22,9 @@ public sealed class AppointmentRow
 
     // Columna generada por MySQL. Nunca asignarla manualmente.
     public TimeOnly? ActiveSlotTime { get; private set; }
+    // Columna generada por MySQL.
+// Reserva exclusiva mientras la cita esté pendiente.
+    public TimeOnly? PendingPetSlotTime { get; private set; }
 
     public Guid? ClinicalAttentionId { get; set; }
 

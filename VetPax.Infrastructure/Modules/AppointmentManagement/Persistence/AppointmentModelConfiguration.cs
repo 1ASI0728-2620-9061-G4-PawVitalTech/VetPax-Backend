@@ -77,6 +77,14 @@ public static class AppointmentModelConfiguration
                     "CASE WHEN `status` IN ('Pending', 'Attended') " +
                     "THEN `start_time` ELSE NULL END",
                     stored: true);
+            
+            entity.Property(x => x.PendingPetSlotTime)
+                .HasColumnName("pending_pet_slot_time")
+                .HasColumnType("time(6)")
+                .HasComputedColumnSql(
+                    "CASE WHEN `status` = 'Pending' " +
+                    "THEN `start_time` ELSE NULL END",
+                    stored: true);
 
             entity.Property(x => x.ClinicalAttentionId)
                 .HasColumnName("clinical_attention_id");
@@ -104,6 +112,15 @@ public static class AppointmentModelConfiguration
             })
             .IsUnique()
             .HasDatabaseName("ux_appointments_vet_active_slot");
+            
+            entity.HasIndex(x => new
+                {
+                    x.PetId,
+                    x.AppointmentDate,
+                    x.PendingPetSlotTime
+                })
+                .IsUnique()
+                .HasDatabaseName("ux_appointments_pet_pending_slot");
 
             entity.HasIndex(x => new
             {

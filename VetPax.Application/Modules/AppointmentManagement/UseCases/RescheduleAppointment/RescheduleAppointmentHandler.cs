@@ -145,6 +145,19 @@ public sealed class RescheduleAppointmentHandler
             throw new AppointmentConflictException(
                 "The new appointment slot is unavailable.");
         }
+        // Evitar conflictos de horario de la mascota
+        // durante la reprogramación.
+        var petOccupied = await _appointments.HasPetOverlapAsync(
+            appointment.PetId,
+            newSlot,
+            appointment.AppointmentId,
+            cancellationToken);
+
+        if (petOccupied)
+        {
+            throw new AppointmentConflictException(
+                "The pet already has a pending appointment in this time slot.");
+        }
 
         // 8. Actualizar la cita.
         appointment.Reschedule(
