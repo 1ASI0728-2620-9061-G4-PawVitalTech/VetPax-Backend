@@ -29,4 +29,22 @@ public interface IAppointmentRepository
     Task<IReadOnlyList<Appointment>> FindByOwnerAsync(
         AppointmentOwnerId ownerId,
         CancellationToken cancellationToken = default);
+    
+    Task<bool> HasPetOverlapAsync(
+        AppointmentPetId petId,
+        AppointmentSlot slot,
+        AppointmentId? excludeAppointmentId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AppointmentSlot>> FindPendingPetSlotsAsync(
+        AppointmentPetId petId,
+        DateOnly date,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<AgendaAppointmentEntry>> FindClinicAgendaAsync(
+        AppointmentClinicId clinicId,
+        DateOnly from,
+        DateOnly to,
+        AppointmentVeterinarianId? veterinarianId = null,
+        CancellationToken cancellationToken = default);
 }

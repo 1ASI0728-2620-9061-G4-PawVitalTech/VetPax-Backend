@@ -186,4 +186,98 @@ public sealed class AppointmentRepository : IAppointmentRepository
             .Select(ToDomain)
             .ToArray();
     }
+    public async Task<bool> HasPetOverlapAsync(
+        AppointmentPetId petId,
+        AppointmentSlot slot,
+        AppointmentId? excludeAppointmentId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+
+        var excludedId = excludeAppointmentId?.Value;
+
+        return await _db.Appointments
+            .AsNoTracking()
+            .AnyAsync(
+                x =>
+                    x.PetId == petId.Value &&
+                    x.AppointmentDate == slot.Date &&
+                    x.Status == AppointmentStatus.Pending &&
+                    x.StartTime < slot.EndTime &&
+                    x.EndTime > slot.StartTime &&
+                    (!excludedId.HasValue ||
+                     x.AppointmentId != excludedId.Value),
+                cancellationToken);
+    }
+    public async Task<IReadOnlyList<AppointmentSlot>>
+        FindPendingPetSlotsAsync(
+            AppointmentPetId petId,
+            DateOnly date,
+            CancellationToken cancellationToken = default)
+    {
+        var rows = await _db.Appointments
+            .AsNoTracking()
+            .Where(x =>
+                x.PetId == petId.Value &&
+                x.AppointmentDate == date &&
+                x.Status == AppointmentStatus.Pending)
+            .Select(x => new
+            {
+                x.AppointmentDate,
+                x.StartTime
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(x => new AppointmentSlot(
+                x.AppointmentDate,
+                x.StartTime))
+            .ToArray();
+    }
+    public async Task<IReadOnlyList<AgendaAppointmentEntry>>
+        FindClinicAgendaAsync(
+            AppointmentClinicId clinicId,
+            DateOnly from,
+            DateOnly to,
+            AppointmentVeterinarianId? veterinarianId = null,
+            CancellationToken cancellationToken = default)
+    {
+        if (to < from)
+        {
+            throw new ArgumentException(
+                "End date cannot precede start date.");
+        }
+
+        var query = _db.Appointments
+            .AsNoTracking()
+            .Where(x =>
+                x.ClinicId == clinicId.Value &&
+                x.AppointmentDate >= from &&
+                x.AppointmentDate <= to);
+
+        if (veterinarianId is { } vet)
+        {
+            query = query.Where(
+                x => x.VeterinarianId == vet.Value);
+        }
+
+        var rows = await query
+            .OrderBy(x => x.AppointmentDate)
+            .ThenBy(x => x.StartTime)
+            .ThenBy(x => x.AppointmentId)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(x => new AgendaAppointmentEntry(
+            new AppointmentId(x.AppointmentId),
+            new AppointmentPetId(x.PetId),
+            new AppointmentClinicId(x.ClinicId),
+            new AppointmentVeterinarianId(x.VeterinarianId),
+            new AppointmentSlot(
+                x.AppointmentDate,
+                x.StartTime),
+            x.Reason,
+            x.Status,
+            x.ClinicalAttentionId
+        )).ToArray();
+    }
 }

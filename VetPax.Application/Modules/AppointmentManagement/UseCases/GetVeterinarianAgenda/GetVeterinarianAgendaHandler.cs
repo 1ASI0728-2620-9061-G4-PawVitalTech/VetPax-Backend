@@ -10,7 +10,8 @@ namespace VetPax.Application.Modules.AppointmentManagement.UseCases.GetVeterinar
 public sealed record GetVeterinarianAgendaQuery(
     Guid ClinicId,
     DateOnly From,
-    DateOnly To);
+    DateOnly To,
+    Guid? VeterinarianId = null);
 
 public sealed class GetVeterinarianAgendaHandler
 {
@@ -36,7 +37,8 @@ public sealed class GetVeterinarianAgendaHandler
 
         if (query.ClinicId == Guid.Empty ||
             query.From == default ||
-            query.To == default)
+            query.To == default ||
+            query.VeterinarianId == Guid.Empty)
         {
             throw new ArgumentException(
                 "Valid clinic and date range are required.");
@@ -65,17 +67,23 @@ public sealed class GetVeterinarianAgendaHandler
             clinicId,
             cancellationToken);
 
-        var entries = await _appointments.FindAgendaAsync(
-            veterinarianId,
+        AppointmentVeterinarianId? filter =
+            query.VeterinarianId is { } id
+                ? new AppointmentVeterinarianId(id)
+                : null;
+
+        var entries = await _appointments.FindClinicAgendaAsync(
+            clinicId,
             query.From,
             query.To,
+            filter,
             cancellationToken);
 
-        // Defensa adicional: solamente citas de la clínica solicitada.
         var authorizedEntries = entries
             .Where(e =>
                 e.ClinicId == clinicId &&
-                e.VeterinarianId == veterinarianId)
+                (!filter.HasValue ||
+                 e.VeterinarianId == filter.Value))
             .ToArray();
 
         var petIds = authorizedEntries

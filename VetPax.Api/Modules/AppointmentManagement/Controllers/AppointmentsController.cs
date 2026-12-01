@@ -256,6 +256,7 @@ public sealed class AppointmentsController : ControllerBase
         [FromQuery] Guid clinicId,
         [FromQuery] Guid veterinarianId,
         [FromQuery] DateOnly date,
+        [FromQuery] Guid? petId,
         CancellationToken cancellationToken)
     {
         return ExecuteAsync(async () =>
@@ -264,7 +265,8 @@ public sealed class AppointmentsController : ControllerBase
                 new GetAvailableSlotsQuery(
                     clinicId,
                     veterinarianId,
-                    date),
+                    date,
+                    petId),
                 cancellationToken);
 
             return Ok(result);
@@ -315,6 +317,7 @@ public sealed class AppointmentsController : ControllerBase
         [FromQuery] Guid clinicId,
         [FromQuery] DateOnly from,
         [FromQuery] DateOnly to,
+        [FromQuery] Guid? veterinarianId,
         CancellationToken cancellationToken)
     {
         return ExecuteAsync(async () =>
@@ -323,7 +326,8 @@ public sealed class AppointmentsController : ControllerBase
                 new GetVeterinarianAgendaQuery(
                     clinicId,
                     from,
-                    to),
+                    to,
+                    veterinarianId),
                 cancellationToken);
 
             var response = new AppointmentAgendaResponse(
@@ -375,12 +379,21 @@ public sealed class AppointmentsController : ControllerBase
         }
         catch (DbUpdateException ex)
             when (ex.InnerException is MySqlException
-            {
-                Number: 1062
-            })
+                  {
+                      Number: 1062
+                  })
         {
-            // MySQL: ER_DUP_ENTRY (1062).
-            // La base de datos rechazó una clave única.
+            if (ex.InnerException!.Message.Contains(
+                    "ux_appointments_pet_pending_slot",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return Conflict(new
+                {
+                    message =
+                        "The pet already has a pending appointment in this time slot."
+                });
+            }
+
             return Conflict(new
             {
                 message =
