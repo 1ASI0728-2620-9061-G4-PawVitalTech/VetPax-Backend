@@ -19,4 +19,8 @@ public interface IAppointmentPatientPort
         GetSummariesAsync(
             IReadOnlyCollection<Guid> petIds,
             CancellationToken cancellationToken = default);
+    Task<bool> IsOwnedAsync(
+        Guid petId,
+        Guid ownerId,
+        CancellationToken cancellationToken = default);
 }
