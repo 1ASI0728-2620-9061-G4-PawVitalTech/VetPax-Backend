@@ -199,6 +199,22 @@ public sealed class AppointmentAccessService
 
         return new AppointmentOwnerId(ownerId.Value);
     }
+    public async Task EnsurePetOwnedAsync(
+        AppointmentPetId petId,
+        AppointmentOwnerId ownerId,
+        CancellationToken cancellationToken = default)
+    {
+        var ownsPet = await _patients.IsOwnedAsync(
+            petId.Value,
+            ownerId.Value,
+            cancellationToken);
+
+        if (!ownsPet)
+        {
+            throw new UnauthorizedAccessException(
+                "Pet is not owned by this user.");
+        }
+    }
 
 
 }
