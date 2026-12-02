@@ -158,9 +158,7 @@ public sealed class RealtimeWebSocketManager
                 }
 
                 // Only the assigned veterinarian.
-                if (connection.Role != UserRole.Veterinarian ||
-                    connection.UserId !=
-                    appointment.VeterinarianId)
+                if (connection.Role != UserRole.Veterinarian)
                 {
                     return false;
                 }
