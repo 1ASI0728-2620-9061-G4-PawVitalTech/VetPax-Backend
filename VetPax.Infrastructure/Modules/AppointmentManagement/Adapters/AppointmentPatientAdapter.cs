@@ -117,5 +117,23 @@ public sealed class AppointmentPatientAdapter
 
         return pet?.OwnerId.Value;
     }
+    public async Task<bool> IsOwnedAsync(
+        Guid petId,
+        Guid ownerId,
+        CancellationToken cancellationToken = default)
+    {
+        if (petId == Guid.Empty ||
+            ownerId == Guid.Empty)
+        {
+            return false;
+        }
+
+        return await _db.Pets
+            .AsNoTracking()
+            .AnyAsync(
+                p => p.PetId == new PetId(petId) &&
+                     p.OwnerId == new OwnerId(ownerId),
+                cancellationToken);
+    }
 
 }

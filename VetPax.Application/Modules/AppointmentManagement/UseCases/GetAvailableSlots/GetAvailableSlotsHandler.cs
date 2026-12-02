@@ -77,21 +77,25 @@ public sealed class GetAvailableSlotsHandler(
         // únicamente cuando se proporciona petId.
         AppointmentSlot[] petOccupied = [];
 
+        
         if (query.PetId is { } id)
         {
             var petId = new AppointmentPetId(id);
 
-            var ownerId =
+            if (identity.Role == UserRole.Owner)
+            {
+                await access.EnsurePetOwnedAsync(
+                    petId,
+                    new AppointmentOwnerId(
+                        identity.UserId.Value),
+                    cancellationToken);
+            }
+            else
+            {
                 await access.RequireLinkedPatientOwnerAsync(
                     petId,
                     clinicId,
                     cancellationToken);
-
-            if (identity.Role == UserRole.Owner &&
-                identity.UserId.Value != ownerId.Value)
-            {
-                throw new UnauthorizedAccessException(
-                    "Pet is not owned by this user.");
             }
 
             petOccupied = (
@@ -101,6 +105,7 @@ public sealed class GetAvailableSlotsHandler(
                     cancellationToken)
             ).ToArray();
         }
+
 
         // 4. Obtener horarios de apertura.
         var intervals = await clinics.GetOpeningIntervalsAsync(
